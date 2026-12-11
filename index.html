@@ -3,6 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://market.near.ai; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>NEAR Badge Generator | 2026 Edition</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -100,7 +105,7 @@
 
       <footer>
         Built by
-        <a href="https://github.com/mastrophot" target="_blank">mastrophot</a> •
+        <a href="https://github.com/mastrophot" target="_blank" rel="noopener noreferrer">mastrophot</a> •
         2026 Edition
       </footer>
     </div>

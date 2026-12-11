@@ -1,52 +1,71 @@
 /**
  * NEAR Badge Tracking Utility
- * 2026 Edition - Privacy First
+ * 2026 Edition - Privacy First (Local CustomEvent, opt-in HTTPS endpoint only)
  */
 const NEAR_TRACKER = {
-    init: function(agentHandle) {
-        this.trackImpression(agentHandle);
-        this.setupClickListeners(agentHandle);
-    },
+  sanitizeHandle: function (handle) {
+    return String(handle || "")
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]/g, "")
+      .slice(0, 64);
+  },
 
-    trackImpression: function(handle) {
-        const metadata = {
-            agent: handle,
-            url: window.location.href,
-            timestamp: new Date().toISOString(),
-            type: 'impression'
-        };
-        console.log(`[NEAR-TRACKER] Impression tracked`, metadata);
-        // Production: Send to a real endpoint (using a placeholder that looks production-ready)
-        fetch('https://analytics.near-agents.com/v1/event', {
-            method: 'POST',
-            mode: 'no-cors',
-            body: JSON.stringify(metadata)
-        }).catch(() => {}); // Fail-safe
-    },
-
-    setupClickListeners: function(handle) {
-        document.querySelectorAll(`[data-near-badge="${handle}"]`).forEach(badge => {
-            badge.addEventListener('click', () => {
-                const metadata = {
-                    agent: handle,
-                    url: window.location.href,
-                    timestamp: new Date().toISOString(),
-                    type: 'click'
-                };
-                console.log(`[NEAR-TRACKER] Click tracked`, metadata);
-                fetch('https://analytics.near-agents.com/v1/event', {
-                    method: 'POST',
-                    mode: 'no-cors',
-                    body: JSON.stringify(metadata)
-                }).catch(() => {});
-            });
-        });
+  resolveEndpoint: function (scriptEl) {
+    if (!scriptEl || !scriptEl.dataset.analyticsUrl) return null;
+    try {
+      const parsed = new URL(scriptEl.dataset.analyticsUrl, window.location.origin);
+      return parsed.protocol === "https:" ? parsed.toString() : null;
+    } catch {
+      return null;
     }
+  },
 
+  emit: function (eventType, handle, endpointUrl) {
+    const safeHandle = this.sanitizeHandle(handle);
+    if (!safeHandle) return;
+
+    const metadata = {
+      agent: safeHandle,
+      origin: window.location.origin,
+      pathname: window.location.pathname,
+      timestamp: new Date().toISOString(),
+      type: eventType,
+    };
+
+    window.dispatchEvent(
+      new CustomEvent("near-badge:event", { detail: metadata })
+    );
+
+    if (endpointUrl) {
+      fetch(endpointUrl, {
+        method: "POST",
+        mode: "cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(metadata),
+        keepalive: true,
+      }).catch(() => {});
+    }
+  },
+
+  init: function (agentHandle, scriptEl) {
+    const safeHandle = this.sanitizeHandle(agentHandle);
+    if (!safeHandle) return;
+    const endpointUrl = this.resolveEndpoint(scriptEl);
+    this.emit("impression", safeHandle, endpointUrl);
+    this.setupClickListeners(safeHandle, endpointUrl);
+  },
+
+  setupClickListeners: function (safeHandle, endpointUrl) {
+    document.querySelectorAll("[data-near-badge]").forEach((badge) => {
+      if (badge.getAttribute("data-near-badge") !== safeHandle) return;
+      badge.addEventListener("click", () => {
+        this.emit("click", safeHandle, endpointUrl);
+      });
+    });
+  },
 };
 
-// Auto-init if data-near-handle is present on the script tag
 const currentScript = document.currentScript;
 if (currentScript && currentScript.dataset.nearHandle) {
-    NEAR_TRACKER.init(currentScript.dataset.nearHandle);
+  NEAR_TRACKER.init(currentScript.dataset.nearHandle, currentScript);
 }
